@@ -1,8 +1,21 @@
 #include "module4_graph.h"
 #include <iostream>
 #include <iomanip>
+#include <queue>
+#include <limits>
 
 using namespace std;
+
+// Yardimci fonksiyon: Kullanicidan guvenli bir tamsayi okur.
+// Harf/metin gibi hatali girislerde akisi kirmadan temizler.
+static bool readSafeInt(int& value) {
+    if (cin >> value) {
+        return true;
+    }
+    cin.clear();
+    cin.ignore(numeric_limits<streamsize>::max(), '\n');
+    return false;
+}
 
 // Kurucu fonksiyon: Kampus birimlerini isimlendirir, matrisi sifirlar
 // ve varsayilan kampus yurume mesafelerini (dakika/metre) tanimlar.
@@ -55,16 +68,21 @@ void CampusGraph::addEdge(int u, int v, int weight, bool bidirectional) {
     }
 }
 
+// Kampus birimlerini (0..nodeCount-1) indeksleriyle birlikte listeler.
+void CampusGraph::printCampusNodes() const {
+    cout << "\nKampus Birimleri:\n";
+    for (int i = 0; i < nodeCount; i++) {
+        cout << "  [" << i << "] " << names[i] << "\n";
+    }
+}
+
 // 2 boyutlu komsuluk matrisini okunakli bir tablo olarak konsola yazar.
 void CampusGraph::printAdjacencyMatrix() const {
     cout << "\n=== KAMPUS KOMSULUK MATRISI (Mesafe Tablosu) ===\n";
     cout << "Not: 0 degeri dogrudan baglanti olmadigini gosterir.\n\n";
 
     // Once dugum indeksleri ve birim isimlerini rehber olarak yazdir.
-    cout << "Birim Listesi:\n";
-    for (int i = 0; i < nodeCount; i++) {
-        cout << "  [" << i << "] " << names[i] << "\n";
-    }
+    printCampusNodes();
     cout << "\n";
 
     // Tablo ust basligi: sol sutun etiketine bosluk birak, sonra [0]..[5] yaz.
@@ -87,11 +105,10 @@ void CampusGraph::printAdjacencyMatrix() const {
     }
     cout << "\n";
 }
-#include <queue>
 
 void CampusGraph::bfs(int startNode) const {
-    if (startNode < 0 || startNode >= nodeCount) {
-        cout << "Hata: Gecersiz baslangic dugumu!" << endl;
+    if (!isValidNode(startNode)) {
+        cout << "Hata: Gecersiz baslangic dugumu! (0-" << (nodeCount - 1) << " araliginda bir deger girin)\n";
         return;
     }
 
@@ -104,7 +121,7 @@ void CampusGraph::bfs(int startNode) const {
     visited[startNode] = true;
     q.push(startNode);
 
-    cout << "\n--- BFS Gezintisi (Baslangic: [" << startNode << "] " << names[startNode] << ") ---" << endl;
+    cout << "\n--- BFS Gezintisi (Baslangic: [" << startNode << "] " << names[startNode] << ") ---\n";
     cout << "Ziyaret sirasi: ";
 
     bool first = true;
@@ -125,7 +142,7 @@ void CampusGraph::bfs(int startNode) const {
             }
         }
     }
-    cout << endl;
+    cout << "\n";
 
     delete[] visited;
 }
@@ -148,8 +165,8 @@ static void dfsRecursive(int current, int nodeCount, const int adjMatrix[][MAX_N
 }
 
 void CampusGraph::dfs(int startNode) const {
-    if (startNode < 0 || startNode >= nodeCount) {
-        cout << "Hata: Gecersiz baslangic dugumu!" << endl;
+    if (!isValidNode(startNode)) {
+        cout << "Hata: Gecersiz baslangic dugumu! (0-" << (nodeCount - 1) << " araliginda bir deger girin)\n";
         return;
     }
 
@@ -158,31 +175,30 @@ void CampusGraph::dfs(int startNode) const {
         visited[i] = false;
     }
 
-    cout << "\n--- DFS Gezintisi (Baslangic: [" << startNode << "] " << names[startNode] << ") ---" << endl;
+    cout << "\n--- DFS Gezintisi (Baslangic: [" << startNode << "] " << names[startNode] << ") ---\n";
     cout << "Ziyaret sirasi: ";
 
     bool first = true;
     dfsRecursive(startNode, nodeCount, adjMatrix, names, visited, first);
-    cout << endl;
+    cout << "\n";
 
     delete[] visited;
 }
-#include <limits>
 
 void CampusGraph::dijkstraShortestPath(int startNode, int endNode) const {
-    if (startNode < 0 || startNode >= nodeCount || endNode < 0 || endNode >= nodeCount) {
-        cout << "Hata: Gecersiz baslangic veya hedef dugumu!" << endl;
+    if (!isValidNode(startNode) || !isValidNode(endNode)) {
+        cout << "Hata: Gecersiz baslangic veya hedef dugumu! (0-" << (nodeCount - 1) << " araliginda bir deger girin)\n";
         return;
     }
 
-    const int INF = numeric_limits<int>::max();
+    const int localInf = numeric_limits<int>::max();
 
     int* dist = new int[nodeCount];
     bool* visited = new bool[nodeCount];
     int* parent = new int[nodeCount];
 
     for (int i = 0; i < nodeCount; i++) {
-        dist[i] = INF;
+        dist[i] = localInf;
         visited[i] = false;
         parent[i] = -1;
     }
@@ -191,7 +207,7 @@ void CampusGraph::dijkstraShortestPath(int startNode, int endNode) const {
 
     for (int count = 0; count < nodeCount - 1; count++) {
         int u = -1;
-        int minDist = INF;
+        int minDist = localInf;
 
         for (int v = 0; v < nodeCount; v++) {
             if (!visited[v] && dist[v] < minDist) {
@@ -207,7 +223,7 @@ void CampusGraph::dijkstraShortestPath(int startNode, int endNode) const {
         visited[u] = true;
 
         for (int v = 0; v < nodeCount; v++) {
-            if (!visited[v] && adjMatrix[u][v] > 0 && dist[u] != INF) {
+            if (!visited[v] && adjMatrix[u][v] > 0 && dist[u] != localInf) {
                 int newDist = dist[u] + adjMatrix[u][v];
                 if (newDist < dist[v]) {
                     dist[v] = newDist;
@@ -218,10 +234,10 @@ void CampusGraph::dijkstraShortestPath(int startNode, int endNode) const {
     }
 
     cout << "\n--- Dijkstra En Kisa Yol: [" << startNode << "] " << names[startNode]
-         << " -> [" << endNode << "] " << names[endNode] << " ---" << endl;
+         << " -> [" << endNode << "] " << names[endNode] << " ---\n";
 
-    if (dist[endNode] == INF) {
-        cout << "Hedefe ulasan bir yol bulunamadi." << endl;
+    if (dist[endNode] == localInf) {
+        cout << "Hedefe ulasan bir yol bulunamadi.\n";
     } else {
         int* path = new int[nodeCount];
         int pathLen = 0;
@@ -229,7 +245,7 @@ void CampusGraph::dijkstraShortestPath(int startNode, int endNode) const {
             path[pathLen++] = curr;
         }
 
-        cout << "En kisa mesafe/sure: " << dist[endNode] << endl;
+        cout << "En kisa mesafe/sure: " << dist[endNode] << "\n";
         cout << "Guzergah: ";
         for (int i = pathLen - 1; i >= 0; i--) {
             cout << "[" << path[i] << "] " << names[path[i]];
@@ -237,7 +253,7 @@ void CampusGraph::dijkstraShortestPath(int startNode, int endNode) const {
                 cout << " -> ";
             }
         }
-        cout << endl;
+        cout << "\n";
 
         delete[] path;
     }
@@ -245,4 +261,81 @@ void CampusGraph::dijkstraShortestPath(int startNode, int endNode) const {
     delete[] dist;
     delete[] visited;
     delete[] parent;
+}
+
+// Modul 4 alt menusunu calistirir ve 0 secildiginde ana menuye doner.
+void runModule4Menu(CampusGraph& graph) {
+    int choice = -1;
+
+    while (true) {
+        cout << "\n================ MODUL 4: KAMPUS ROTA ANALIZI ================\n";
+        cout << "1. Komsuluk Matrisini Goruntule (2D Tablo)\n";
+        cout << "2. BFS (Genislik Oncelikli Arama) Gezinmesi\n";
+        cout << "3. DFS (Derinlik Oncelikli Arama) Gezinmesi\n";
+        cout << "4. En Kisa Rota ve Mesafe Bul (Dijkstra)\n";
+        cout << "0. Ana Menuye Don\n";
+        cout << "Seciminiz: ";
+
+        if (!readSafeInt(choice)) {
+            cout << "[HATA] Gecersiz giris! Lutfen 0 ile 4 arasinda bir sayi girin.\n";
+            continue;
+        }
+
+        if (choice == 0) {
+            cout << "Ana menuye donuluyor...\n";
+            break;
+        }
+
+        switch (choice) {
+            case 1:
+                graph.printAdjacencyMatrix();
+                break;
+
+            case 2: {
+                int startNode = -1;
+                graph.printCampusNodes();
+                cout << "Baslangic bina numarasi (0-" << (graph.nodeCount - 1) << "): ";
+                if (!readSafeInt(startNode)) {
+                    cout << "[HATA] Gecersiz bina numarasi girisi!\n";
+                    break;
+                }
+                graph.bfs(startNode);
+                break;
+            }
+
+            case 3: {
+                int startNode = -1;
+                graph.printCampusNodes();
+                cout << "Baslangic bina numarasi (0-" << (graph.nodeCount - 1) << "): ";
+                if (!readSafeInt(startNode)) {
+                    cout << "[HATA] Gecersiz bina numarasi girisi!\n";
+                    break;
+                }
+                graph.dfs(startNode);
+                break;
+            }
+
+            case 4: {
+                int startNode = -1;
+                int endNode = -1;
+                graph.printCampusNodes();
+                cout << "Baslangic bina numarasi (0-" << (graph.nodeCount - 1) << "): ";
+                if (!readSafeInt(startNode)) {
+                    cout << "[HATA] Gecersiz baslangic bina numarasi girisi!\n";
+                    break;
+                }
+                cout << "Hedef bina numarasi (0-" << (graph.nodeCount - 1) << "): ";
+                if (!readSafeInt(endNode)) {
+                    cout << "[HATA] Gecersiz hedef bina numarasi girisi!\n";
+                    break;
+                }
+                graph.dijkstraShortestPath(startNode, endNode);
+                break;
+            }
+
+            default:
+                cout << "[HATA] Gecersiz menu secimi! Lutfen 0 ile 4 arasinda bir secim yapin.\n";
+                break;
+        }
+    }
 }
